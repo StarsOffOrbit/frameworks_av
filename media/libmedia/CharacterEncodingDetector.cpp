@@ -94,6 +94,12 @@ static bool isPrintableAscii(const char *value, size_t len) {
     return true;
 }
 
+static bool isUtf8(const char *value, size_t len) {
+    UErrorCode status = U_ZERO_ERROR;
+    u_strFromUTF8(nullptr, 0, nullptr, value, (int32_t)len, &status);
+    return U_SUCCESS(status) || status == U_BUFFER_OVERFLOW_ERROR;
+}
+
 void CharacterEncodingDetector::detectAndConvert() {
 
     int size = mNames.size();
@@ -117,7 +123,9 @@ void CharacterEncodingDetector::detectAndConvert() {
         for (int i = 0; i < size; i++) {
             const char *name = mNames.getEntry(i);
             const char *value = mValues.getEntry(i);
-            if (!isPrintableAscii(value, strlen(value)) && (
+            // tags that are already valid UTF-8 need no detection
+            if (!isPrintableAscii(value, strlen(value)) &&
+                !isUtf8(value, strlen(value)) && (
                         !strcmp(name, "artist") ||
                         !strcmp(name, "albumartist") ||
                         !strcmp(name, "composer") ||
@@ -200,7 +208,10 @@ void CharacterEncodingDetector::detectAndConvert() {
             int32_t inputLength = strlen(s);
             const char *enc;
 
-            if (!allprintable && (!strcmp(name, "artist") ||
+            if (isUtf8(s, inputLength)) {
+                enc = "UTF-8";
+                ALOGV("@@@@ %s is UTF-8", name);
+            } else if (!allprintable && (!strcmp(name, "artist") ||
                     !strcmp(name, "albumartist") ||
                     !strcmp(name, "composer") ||
                     !strcmp(name, "genre") ||
